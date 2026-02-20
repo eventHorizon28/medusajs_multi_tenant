@@ -185,8 +185,7 @@ export class Migration20251201120000 extends Migration {
                 -- Allow if tenant_id matches current tenant
                 tenant_id::text = (SELECT current_setting('app.current_tenant', true))
                 -- OR allow if no tenant is set (admin/system mode)
-                OR (SELECT current_setting('app.current_tenant', true)) IS NULL
-                OR (SELECT current_setting('app.current_tenant', true)) = ''
+                -- OR current_setting('app.is_admin', true) = 'true'
               );
             
             -- INSERT policy: Only allow inserts with matching tenant_id
@@ -195,8 +194,7 @@ export class Migration20251201120000 extends Migration {
               TO PUBLIC
               WITH CHECK (
                 tenant_id::text = (SELECT current_setting('app.current_tenant', true))
-                OR (SELECT current_setting('app.current_tenant', true)) IS NULL
-                OR (SELECT current_setting('app.current_tenant', true)) = ''
+                -- OR current_setting('app.is_admin', true) = 'true'
               );
             
             -- UPDATE policy: Only update rows matching current tenant
@@ -205,13 +203,11 @@ export class Migration20251201120000 extends Migration {
               TO PUBLIC
               USING (
                 tenant_id::text = (SELECT current_setting('app.current_tenant', true))
-                OR (SELECT current_setting('app.current_tenant', true)) IS NULL
-                OR (SELECT current_setting('app.current_tenant', true)) = ''
+                -- OR current_setting('app.is_admin', true) = 'true'
               )
               WITH CHECK (
                 tenant_id::text = (SELECT current_setting('app.current_tenant', true))
-                OR (SELECT current_setting('app.current_tenant', true)) IS NULL
-                OR (SELECT current_setting('app.current_tenant', true)) = ''
+                -- OR current_setting('app.is_admin', true) = 'true'
               );
             
             -- DELETE policy: Only delete rows matching current tenant
@@ -220,8 +216,7 @@ export class Migration20251201120000 extends Migration {
               TO PUBLIC
               USING (
                 tenant_id::text = (SELECT current_setting('app.current_tenant', true))
-                OR (SELECT current_setting('app.current_tenant', true)) IS NULL
-                OR (SELECT current_setting('app.current_tenant', true)) = ''
+                -- OR current_setting('app.is_admin', true) = 'true'
               );
             
             RAISE NOTICE 'Created RLS policies for table: ${table}';

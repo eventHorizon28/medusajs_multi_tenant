@@ -77,6 +77,17 @@ export function tenantContextMiddleware(
 
   // No tenant_id found - continue without context (admin/system mode)
   // RLS policies allow queries when app.current_tenant is NULL
-  console.log('[TENANT_MIDDLEWARE] No tenant_id - admin mode');
-  next();
+//   console.log('[TENANT_MIDDLEWARE] No tenant_id - admin mode');
+//   next();
 }
+/**
+const host = req.headers.host
+const subdomain = host.split('.')[0]
+
+if (!subdomain || subdomain === 'www') {
+  return res.status(400).json({ error: 'Tenant required' })
+}
+
+req.tenant_id = await resolveTenant(subdomain)
+
+ */

@@ -1,5 +1,5 @@
 import { loadEnv, defineConfig } from '@medusajs/framework/utils'
-import { TENANT_CONTEXT_MODULE } from './src/modules/tenant-context'
+import { STORE_CONTEXT_MODULE } from './src/modules/store-context'
 
 loadEnv(process.env.NODE_ENV || 'development', process.cwd())
 
@@ -15,8 +15,8 @@ module.exports = defineConfig({
     },
   },
   modules: {
-    [TENANT_CONTEXT_MODULE]: {
-      resolve: './modules/tenant-context',
+    [STORE_CONTEXT_MODULE]: {
+      resolve: './modules/store-context',
     },
   },
 })

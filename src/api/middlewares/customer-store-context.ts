@@ -1,85 +1,105 @@
-// src/api/middleware/customer-store-context.ts
-import { MedusaRequest, MedusaResponse, MedusaNextFunction } from "@medusajs/medusa";
+// src/api/middlewares/customer-store-context.ts
+import {
+  MedusaRequest,
+  MedusaResponse,
+  MedusaNextFunction,
+} from "@medusajs/framework/http";
 
 /**
- * Middleware for customer/storefront routes
- * Accepts store_id from:
- * 1. x-store-id header (customers)
- * 2. Authenticated admin user (admins accessing storefront)
+ * Middleware for customer/storefront routes.
+ * Accepts store context from:
+ * 1. x-store-context-id header (preferred)
+ * 2. Authenticated metadata (store_context_id)
+ * 3. x-store-id/auth metadata fallback, mapped to store_context
  */
 export async function customerStoreContext(
   req: MedusaRequest,
   res: MedusaResponse,
   next: MedusaNextFunction
 ) {
-  let storeId: string | undefined;
+  let storeContextId: string | undefined = req.store_context_id;
+  let storeId: string | undefined = req.store_id;
 
-  // Priority 1: Check if admin already authenticated (from earlier middleware)
-  if (req.user?.userId || req.user?.id) {
-    const userService = req.scope.resolve("userService");
-    
-    try {
-      const userId = req.user.userId || req.user.id;
-      const user = await userService.retrieve(userId, {
-        select: ["id", "store_id"]
-      });
-      
-      if (user?.store_id) {
-        storeId = user.store_id;
-      }
-    } catch {
-      // User lookup failed, fall through to header check
+  // Priority 1: store_context metadata in auth token (if present).
+  if (!storeContextId) {
+    const tokenStoreContextId = req.auth_context?.app_metadata?.store_context_id;
+    if (
+      typeof tokenStoreContextId === "string" &&
+      tokenStoreContextId.length > 0
+    ) {
+      storeContextId = tokenStoreContextId;
     }
   }
 
-  // Priority 2: Check x-store-id header (for customer requests)
-  if (!storeId) {
-    storeId = req.headers["x-store-id"] as string;
+  // Priority 2: x-store-context-id header.
+  if (!storeContextId) {
+    const headerValue = req.headers["x-store-context-id"];
+    if (Array.isArray(headerValue)) {
+      storeContextId = headerValue[0];
+    } else if (typeof headerValue === "string") {
+      storeContextId = headerValue;
+    }
   }
 
+  // Priority 3: store_id metadata in auth token (fallback).
   if (!storeId) {
+    const tokenStoreId = req.auth_context?.app_metadata?.store_id;
+    if (typeof tokenStoreId === "string" && tokenStoreId.length > 0) {
+      storeId = tokenStoreId;
+    }
+  }
+
+  // Priority 4: x-store-id header (fallback).
+  if (!storeId) {
+    const headerValue = req.headers["x-store-id"];
+    if (Array.isArray(headerValue)) {
+      storeId = headerValue[0];
+    } else if (typeof headerValue === "string") {
+      storeId = headerValue;
+    }
+  }
+
+  if (!storeContextId && (!storeId || !storeId.trim())) {
     return res.status(400).json({
-      message: "x-store-id header is required"
+      message: "x-store-context-id or x-store-id header is required",
     });
   }
 
-  // Validate store exists and is active
-  const storeService = req.scope.resolve("storeService");
-  
+  if (storeContextId) {
+    storeContextId = storeContextId.trim();
+  }
+  if (storeId) {
+    storeId = storeId.trim();
+  }
+
+  const storeContextService = req.scope.resolve(STORE_CONTEXT_MODULE) as any;
+
   try {
-    const store = await storeService.retrieve(storeId, {
-      select: ["id", "name", "status"]
-    });
+    // If only store_id is provided, map it to a store_context_id once.
+    if (!storeContextId && storeId) {
+      const [storeContext] = await storeContextService.listStoreContexts(
+        { store_id: storeId },
+        { take: 1, select: ["id", "store_id"] }
+      );
 
-    if (!store) {
-      return res.status(404).json({ message: "Store not found" });
+      if (!storeContext?.id) {
+        return res.status(403).json({
+          message: "No store context found for provided store_id",
+        });
+      }
+
+      storeContextId = storeContext.id;
     }
 
-    if (store.status !== "active") {
-      return res.status(403).json({ message: "Store is not active" });
-    }
-
-    // Attach to request for downstream use
+    req.store_context_id = storeContextId;
     req.store_id = storeId;
     req.scope.register({
-      storeId: { resolve: () => storeId }
+      storeContextId: { resolve: () => storeContextId },
+      storeId: { resolve: () => storeId },
     });
 
-    next();
-  } catch (error) {
+    return next();
+  } catch {
     return res.status(500).json({ message: "Failed to validate store" });
   }
 }
-
-/*
-**Now it works for both:**
-Customer request:
-GET /store/products
-Headers: { x-store-id: "store_abc123" }
-→ Uses header
-
-Admin request:
-GET /store/products  
-Headers: { Authorization: "Bearer <admin-jwt>" }
-→ Extracts store_id from authenticated admin user
-*/

@@ -1,9 +1,8 @@
 import ProductModule from "@medusajs/medusa/product";
+import StoreModule from "@medusajs/medusa/store";
 import { defineLink } from "@medusajs/framework/utils";
-
-import StoreContextModule from "../modules/store-context";
 
 export default defineLink(
   ProductModule.linkable.product,
-  StoreContextModule.linkable.storeContext
+  StoreModule.linkable.store
 );

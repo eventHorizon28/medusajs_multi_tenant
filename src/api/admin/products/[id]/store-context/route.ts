@@ -1,8 +1,6 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
 
-import { STORE_CONTEXT_MODULE } from "../../../../../modules/store-context";
-
 export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   const productId = req.params.id;
   const body = (req.body || {}) as { store_id?: string };
@@ -18,34 +16,21 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   }
 
   const link = req.scope.resolve(ContainerRegistrationKeys.LINK) as any;
-  const storeContextService = req.scope.resolve(STORE_CONTEXT_MODULE) as any;
-
-  const [existingStoreContext] = await storeContextService.listStoreContexts(
-    { store_id: storeId },
-    { take: 1 }
-  );
-
-  const storeContext =
-    existingStoreContext ||
-    (await storeContextService.createStoreContexts({
-      store_id: storeId,
-    }));
 
   try {
     await link.create({
       [Modules.PRODUCT]: { product_id: productId },
-      [STORE_CONTEXT_MODULE]: { store_context_id: storeContext.id },
+      [Modules.STORE]: { store_id: storeId },
     });
   } catch (error: any) {
     throw new MedusaError(
       MedusaError.Types.UNEXPECTED_STATE,
-      error?.message || "Failed to create product-store context link"
+      error?.message || "Failed to create product-store link"
     );
   }
 
   return res.status(200).json({
     product_id: productId,
-    store_context_id: storeContext.id,
-    store_id: storeContext.store_id,
+    store_id: storeId,
   });
 };
